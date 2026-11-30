@@ -37,9 +37,8 @@ A per-release override (`stage/unstable/fedora/<release>/package-model.json`, li
 maps to a second COPR SCM package on the same fork and webhook: it tracks the override ref and allows only that release
 (chroot denylist), while the main package denies that release. COPR keeps a build attached to the package that started it,
 whatever the SRPM is named, and its webhook only builds packages whose committish matches the pushed branch, so a push to
-either branch rebuilds exactly its own releases. Current override: `regolith-control-center-f43` (`fedora/regolith-49`,
-GNOME 49, denylist `fedora-44-*,fedora-45-*,fedora-rawhide-*`); `regolith-control-center` (`fedora/main`, denylist
-`fedora-43-*`). Delete the `-f43` package when Fedora 43 reaches end of life, before Fedora 46 branches.
+either branch rebuilds exactly its own releases. Name the extra package `<package>-f<release>` and delete it when that release
+reaches end of life. No override is in use.
 
 ## Building
 
