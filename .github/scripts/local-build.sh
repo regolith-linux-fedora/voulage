@@ -30,12 +30,12 @@ Options:
 
   --distro <name>            The distro to check or build
   --codename <name>          The codename to check or build
-  --arch <name>              The arch to check or build
+  --arch <name>              The arch to check or build (default: the build host's)
   --stage <name>             The stage to check or build
 
   --help                     Show this message
 
-Note: all the options are required when using $0
+Note: all the options except --arch are required when using $0
 EOF
 }
 
@@ -64,9 +64,9 @@ PACKAGE_REF=""
 DISTRO=""            # ubuntu, debian
 CODENAME=""          # e.g. jammy, noble, bookworm, etc
 STAGE=""             # experimental, unstable, testing, stable
-SUITE="$STAGE"       # experimental, unstable, testing, stable
+SUITE=""             # set to STAGE once the arguments are parsed
 COMPONENT="main"     # e.g. main, 3_2, 3_1, etc.
-ARCH="amd64"
+ARCH=""              # amd64, arm64; defaults to the build host's architecture
 
 LOCAL_BUILD="true"
 
@@ -82,6 +82,7 @@ while [[ $# -gt 0 ]]; do
     --distro)        parse_flag "$1" "$2" DISTRO; shift 2 ;;
     --codename)      parse_flag "$1" "$2" CODENAME; shift 2 ;;
     --stage)         parse_flag "$1" "$2" STAGE; shift 2 ;;
+    --arch)          parse_flag "$1" "$2" ARCH; shift 2 ;;
 
     -h|--help)       usage; exit 0; ;;
     -*|--*)          echo "Unknown option $1"; exit 1;  ;;
@@ -122,8 +123,23 @@ if [ -z "$CODENAME" ]; then
   exit 1
 fi
 if [ -z "$STAGE" ]; then
-  echo "Error: required value for --suite is missing"
+  echo "Error: required value for --stage is missing"
   exit 1
+fi
+
+# A local build publishes into the suite named like its stage.
+SUITE="$STAGE"
+
+if [ -z "$ARCH" ]; then
+  if command -v dpkg >/dev/null; then
+    ARCH="$(dpkg --print-architecture)"
+  else
+    case "$(uname -m)" in
+      x86_64)  ARCH="amd64" ;;
+      aarch64) ARCH="arm64" ;;
+      *)       ARCH="$(uname -m)" ;;
+    esac
+  fi
 fi
 
 #### Get extensions

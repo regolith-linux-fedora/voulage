@@ -12,6 +12,8 @@ on:
       - "tests/fedora-snapshot-release.sh"
       - "tests/fedora-rust-vendor.sh"
       - "tests/fedora-source0-paths.sh"
+      - ".github/scripts/local-build.sh"
+      - "tests/local-build-args.sh"
   push:
     branches:
       - "fedora/**"
@@ -24,6 +26,8 @@ on:
       - "tests/fedora-snapshot-release.sh"
       - "tests/fedora-rust-vendor.sh"
       - "tests/fedora-source0-paths.sh"
+      - ".github/scripts/local-build.sh"
+      - "tests/local-build-args.sh"
 
 jobs:
   check:
@@ -38,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: ShellCheck
-        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh
+        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh tests/local-build-args.sh
 
       - name: Check the Fedora package models
         run: tests/fedora-model.sh
@@ -51,3 +55,6 @@ jobs:
 
       - name: Check Source0 paths
         run: tests/fedora-source0-paths.sh
+
+      - name: Check local-build.sh arguments
+        run: tests/local-build-args.sh
