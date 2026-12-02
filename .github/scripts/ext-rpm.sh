@@ -354,12 +354,62 @@ stage_source() {
   echo "::endgroup::"
 }
 
+# Print the binary packages the spec declares but rpmbuild won't build, one per
+# line: rpmbuild silently skips a package without a %files section and still
+# succeeds, even when a package it builds requires the skipped one.
+unbuilt_declared_packages() {
+  local declared built
+  declared="$(rpmspec -q --qf '%{name}\n' "$RPM_SPEC")" || return 1
+  built="$(rpmspec -q --builtrpms --qf '%{name}\n' "$RPM_SPEC")" || return 1
+  comm -23 <(sort -u <<<"$declared") <(sort -u <<<"$built")
+}
+
+# Fail if a package the spec builds requires one it declares but won't build,
+# which would publish an uninstallable set. A declared package that nothing
+# requires (e.g. a main package without %files, when only subpackages are
+# shipped) is only reported.
+check_declared_packages() {
+  local missing required needed
+  if ! missing="$(unbuilt_declared_packages)"; then
+    echo -e "\033[0;31mError: could not list the binary packages of $(basename "$RPM_SPEC")\033[0m"
+    return 1
+  fi
+  [ -n "$missing" ] || return 0
+
+  # requirement names, split so that "name(x86-64)" and rich dependencies
+  # like "(name or other)" yield the package names in them
+  required="$(rpmspec -q --builtrpms --qf '[%{REQUIRENAME}\n]' "$RPM_SPEC" | tr '() ' '\n' | sort -u)"
+  needed="$(comm -12 <(echo "$missing") <(echo "$required"))"
+  if [ -n "$needed" ]; then
+    echo -e "\033[0;31mError: $(basename "$RPM_SPEC") declares binary packages that rpmbuild won't build because they" \
+      "have no %files section, but packages it builds require them: $(paste -sd' ' <<<"$needed"). Not building $PACKAGE_NAME." \
+      "Give each one a %files section (an empty one makes an empty package).\033[0m"
+    return 1
+  fi
+  echo "Note: $(basename "$RPM_SPEC") declares packages without a %files section, which are not built: $(paste -sd' ' <<<"$missing")"
+}
+
+# Fail unless every binary package the spec builds is among the RPMs in <dir>
+check_built_packages() {
+  local dir="$1"
+  local expected built missing
+  expected="$(rpmspec -q --builtrpms --qf '%{name}\n' "$RPM_SPEC" | sort -u)"
+  built="$(find "$dir" -name '*.rpm' ! -name '*.src.rpm' -exec rpm -qp --nosignature --qf '%{name}\n' {} + | sort -u)"
+  missing="$(comm -23 <(echo "$expected") <(echo "$built"))"
+  if [ -n "$missing" ]; then
+    echo -e "\033[0;31mError: the build of $PACKAGE_NAME is missing binary packages: $(paste -sd' ' <<<"$missing"). Not publishing it.\033[0m"
+    return 1
+  fi
+}
+
 build_src_package() {
   set -e
 
   echo "::group::Building source package $PACKAGE_NAME"
   local work
   work="$(rpm_work_path)"
+
+  check_declared_packages || return 1
 
   if has_copr_makefile; then
     local src="$PKG_BUILD_PATH/$PACKAGE_NAME"
@@ -417,6 +467,7 @@ build_bin_package() {
       return 1
       ;;
   esac
+  check_built_packages "$work/results" || return 1
 
   find "$work/results" -name '*.rpm' ! -name '*.src.rpm' -exec cp {} "$(rpm_output_path)/" \;
   ls -l "$(rpm_output_path)"

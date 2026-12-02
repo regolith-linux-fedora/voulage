@@ -58,10 +58,17 @@ package the extension:
    the repo's `Cargo.lock`, as a tarball with a top-level `vendor/` directory,
    so COPR builds Rust packages offline (`%autosetup -a1`,
    `%cargo_prep -v vendor`);
+1. refuses a spec in which a package that is built requires a declared
+   package without a `%files` section: rpmbuild silently skips such a package
+   and still succeeds, which would publish an uninstallable set (an empty
+   `%files` section makes an empty package). A package without `%files` that
+   nothing requires, like a main package when only subpackages ship, is only
+   reported;
 1. builds a source RPM with `rpmbuild -bs`;
 1. builds binary RPMs with `mock -r fedora-<release>-<arch>` when not
    publishing, with the stage's COPR repo added so earlier Regolith packages
-   resolve;
+   resolve, and checks that every binary package the spec builds is among the
+   results before copying them out;
 1. when publishing, submits the source RPM with `copr-cli build --chroot
    fedora-<release>-<arch> @regolith/regolith-<stage>` and waits for COPR. A
    build that already succeeded for the same version-release and chroot is not
