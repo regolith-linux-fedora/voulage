@@ -153,6 +153,10 @@ jobs:
             for dir in $(find stage/${stage}/ -mindepth 2 -maxdepth 2 -type d | sort); do
               for arch in "${ARCHES[@]}"; do
                 distro=$(echo $dir | cut -d/ -f3)
+                # stage/<stage>/fedora/ is built by build-rpm-v1.yml, not here
+                if [ "$distro" == "fedora" ]; then
+                  continue
+                fi
                 if [ -n "${{ inputs.distro }}" ] && [ "${{ inputs.distro }}" != "$distro" ]; then
                   continue
                 fi
