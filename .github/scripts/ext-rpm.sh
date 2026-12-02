@@ -96,8 +96,11 @@ has_copr_makefile() {
   [ -f "$PKG_BUILD_PATH/$PACKAGE_NAME/.copr/Makefile" ]
 }
 
-rpmspec_query() {
-  rpmspec -q --srpm --define "dist %{nil}" --qf "$1" "$RPM_SPEC"
+# Query the source RPM that build_src_package made, without the dist tag. Its
+# release is the one published: a .copr/Makefile sets the snapshot release in a
+# copy of the spec, so the spec in the tree doesn't have it.
+srpm_query() {
+  rpm -qp --nosignature --qf "$1" "$RPM_SRPM" | sed -E 's/\.fc[0-9]+$//'
 }
 
 # Print the command that compresses a tar stream into the given file name
@@ -410,8 +413,8 @@ build_bin_package() {
 # return 0 if source package already exists in repo, otherwise 1
 source_pkg_exists() {
   local name version
-  name="$(rpmspec_query '%{name}')"
-  version="$(rpmspec_query '%{version}-%{release}')"
+  name="$(srpm_query '%{name}')"
+  version="$(srpm_query '%{version}-%{release}')"
 
   local builds
   if ! builds="$(curl -fsSL -G "$COPR_URL/api_3/build/list/" \
@@ -454,7 +457,7 @@ publish() {
 
   echo "::group::Publishing $PACKAGE_NAME to COPR $project $(rpm_chroot)"
   local nvr
-  nvr="$(rpmspec_query '%{name}-%{version}-%{release}')"
+  nvr="$(srpm_query '%{name}-%{version}-%{release}')"
 
   if source_pkg_exists; then
     echo "$nvr already built in $project for $(rpm_chroot), nothing to publish."
