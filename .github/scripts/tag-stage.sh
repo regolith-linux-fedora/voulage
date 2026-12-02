@@ -166,6 +166,12 @@ walk_package_models() {
 
   for DISTRO_PATH in $STAGE_PATH/*/; do
     DISTRO=$(basename $DISTRO_PATH)
+    # The tag mapping below is for the Debian and Ubuntu branches. Fedora
+    # packages build from their own fedora/* branches and fedora/v* tags.
+    if [ "$DISTRO" == "fedora" ]; then
+      echo "# Skipping $STAGE/fedora: Fedora packages are not promoted by this script"
+      continue
+    fi
     DISTRO_PACKAGE_MODEL="$DISTRO_PATH/package-model.json"
     WORKING_DISTRO_MODEL="/tmp/$STAGE-$DISTRO-model.json"
     if [ -f "$DISTRO_PACKAGE_MODEL" ]; then

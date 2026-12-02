@@ -20,6 +20,8 @@ on:
       - "tests/fedora-binary-set.sh"
       - ".github/workflows/build-deb-v5.yml"
       - "tests/deb-build-matrix.sh"
+      - ".github/scripts/tag-stage.sh"
+      - "tests/tag-stage-fedora.sh"
   push:
     branches:
       - "fedora/**"
@@ -40,6 +42,8 @@ on:
       - "tests/fedora-binary-set.sh"
       - ".github/workflows/build-deb-v5.yml"
       - "tests/deb-build-matrix.sh"
+      - ".github/scripts/tag-stage.sh"
+      - "tests/tag-stage-fedora.sh"
 
 jobs:
   check:
@@ -54,7 +58,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: ShellCheck
-        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh tests/local-build-args.sh tests/fedora-publish-nvr.sh tests/fedora-copr-makefile-rebuild.sh tests/fedora-rpmbuild.sh tests/fedora-binary-set.sh tests/deb-build-matrix.sh
+        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh tests/local-build-args.sh tests/fedora-publish-nvr.sh tests/fedora-copr-makefile-rebuild.sh tests/fedora-rpmbuild.sh tests/fedora-binary-set.sh tests/deb-build-matrix.sh tests/tag-stage-fedora.sh
 
       - name: Check the Fedora package models
         run: tests/fedora-model.sh
@@ -85,3 +89,6 @@ jobs:
 
       - name: Check the Debian build matrix leaves Fedora out
         run: tests/deb-build-matrix.sh
+
+      - name: Check stage promotion leaves Fedora alone
+        run: tests/tag-stage-fedora.sh
