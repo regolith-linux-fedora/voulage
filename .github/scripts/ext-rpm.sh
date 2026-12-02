@@ -5,7 +5,8 @@ set -o errexit
 # Extension for Fedora RPM and COPR support
 #
 # Source RPMs are built with rpmbuild from the checked-out tree, binary RPMs
-# with mock, and publishing submits the source RPM to the stage's COPR project.
+# with mock (or rpmbuild, see RPM_LOCAL_BUILDER), and publishing submits the
+# source RPM to the stage's COPR project.
 # COPR's build result is authoritative, so a publishing run skips the local mock
 # build unless RPM_LOCAL_MOCK=yes.
 #
@@ -16,6 +17,11 @@ set -o errexit
 #   COPR_DRY_RUN      "yes" to print the copr-cli command instead of running it
 #   MOCK_ISOLATION    mock --isolation value (default "simple", works in containers)
 #   RPM_LOCAL_MOCK    "yes", "no" or "auto" (default: mock only when not publishing)
+#   RPM_LOCAL_BUILDER "mock" (default) or "rpmbuild": what builds the local
+#                     binary RPMs. rpmbuild builds on the host, which must be
+#                     the target Fedora release and arch and have the
+#                     BuildRequires installed; unlike mock it works in an
+#                     unprivileged container.
 
 COPR_OWNER="${COPR_OWNER:-@regolith}"
 COPR_URL="${COPR_URL:-https://copr.fedorainfracloud.org}"
@@ -23,6 +29,7 @@ COPR_DOWNLOAD_URL="${COPR_DOWNLOAD_URL:-https://download.copr.fedorainfracloud.o
 COPR_CLI="${COPR_CLI:-copr-cli}"
 MOCK_ISOLATION="${MOCK_ISOLATION:-simple}"
 RPM_LOCAL_MOCK="${RPM_LOCAL_MOCK:-auto}"
+RPM_LOCAL_BUILDER="${RPM_LOCAL_BUILDER:-mock}"
 
 RPM_SPEC=""
 RPM_SRPM=""
@@ -398,20 +405,70 @@ build_bin_package() {
     return 0
   fi
 
-  echo "::group::Building binary packages $PACKAGE_NAME in mock $(rpm_chroot)"
+  echo "::group::Building binary packages $PACKAGE_NAME in $RPM_LOCAL_BUILDER $(rpm_chroot)"
   local work
   work="$(rpm_work_path)"
 
+  case "$RPM_LOCAL_BUILDER" in
+    mock)     mock_rebuild "$work" || return 1 ;;
+    rpmbuild) rpmbuild_rebuild "$work" || return 1 ;;
+    *)
+      echo -e "\033[0;31mError: RPM_LOCAL_BUILDER must be \"mock\" or \"rpmbuild\", not \"$RPM_LOCAL_BUILDER\"\033[0m"
+      return 1
+      ;;
+  esac
+
+  find "$work/results" -name '*.rpm' ! -name '*.src.rpm' -exec cp {} "$(rpm_output_path)/" \;
+  ls -l "$(rpm_output_path)"
+  echo "::endgroup::"
+}
+
+# Rebuild the source RPM in mock -r $(rpm_chroot), into <work>/results
+mock_rebuild() {
+  local work="$1"
   local mock_args=(-r "$(rpm_chroot)" --isolation="$MOCK_ISOLATION" --resultdir "$work/results")
   if [ -n "$RPM_COPR_REPO" ]; then
     mock_args+=(--addrepo "$RPM_COPR_REPO")
   fi
 
-  mock "${mock_args[@]}" --rebuild "$RPM_SRPM"
+  if ! mock "${mock_args[@]}" --rebuild "$RPM_SRPM"; then
+    echo -e "\033[0;31mError: mock could not build $PACKAGE_NAME for $(rpm_chroot). mock needs a privileged container;" \
+      "where it can't run, set RPM_LOCAL_BUILDER=rpmbuild on a $(rpm_chroot) host, or RPM_LOCAL_MOCK=no.\033[0m"
+    return 1
+  fi
+}
 
-  find "$work/results" -name '*.rpm' ! -name '*.src.rpm' -exec cp {} "$(rpm_output_path)/" \;
-  ls -l "$(rpm_output_path)"
-  echo "::endgroup::"
+# Print the Fedora release and arch of this host as a chroot name, e.g.
+# fedora-44-x86_64 or fedora-rawhide-aarch64
+host_chroot() {
+  local release
+  release="$(rpm --eval '%{?fedora}')"
+  # shellcheck disable=SC1091
+  if [ "$( . /etc/os-release && echo "${REDHAT_SUPPORT_PRODUCT_VERSION:-}")" == "rawhide" ]; then
+    release="rawhide"
+  fi
+  echo "fedora-${release:-unknown}-$(rpm --eval '%{_arch}')"
+}
+
+# Rebuild the source RPM with rpmbuild on this host, into <work>/results. The
+# host has to be the target release and arch, or the RPMs would be built
+# against the wrong Fedora.
+rpmbuild_rebuild() {
+  local work="$1"
+
+  if [ "$(host_chroot)" != "$(rpm_chroot)" ]; then
+    echo -e "\033[0;31mError: refusing to build $(rpm_chroot) packages with rpmbuild on a $(host_chroot) host.\033[0m"
+    return 1
+  fi
+
+  if ! rpmbuild --rebuild "$RPM_SRPM" --define "_topdir $work/rpmbuild"; then
+    echo -e "\033[0;31mError: rpmbuild could not build $PACKAGE_NAME. Missing BuildRequires are listed above" \
+      "(install them, e.g. with dnf builddep $(basename "$RPM_SRPM")).\033[0m"
+    return 1
+  fi
+
+  mkdir -p "$work/results"
+  find "$work/rpmbuild/RPMS" -name '*.rpm' -exec cp {} "$work/results/" \;
 }
 
 # return 0 if source package already exists in repo, otherwise 1

@@ -68,6 +68,12 @@ package the extension:
    submitted again.
 
 mock needs a privileged container. Inside one, `--isolation=simple` works.
+Where mock can't run (an unprivileged container), `RPM_LOCAL_BUILDER=rpmbuild`
+builds the binary RPMs with `rpmbuild --rebuild` on the host instead. The host
+has to be the target release and arch (a `fedora:<release>` container), or the
+build is refused, and the spec's `BuildRequires` have to be installed
+(`dnf builddep <srpm>`): unlike mock, rpmbuild doesn't install them and fails
+listing the missing ones.
 
 Only unstable and testing are published by automation. The stable project
 (`@regolith/regolith`) is published by humans.
@@ -86,6 +92,10 @@ docker run --rm --privileged -v "$PWD:/voulage" ghcr.io/regolith-linux-fedora/ci
     --distro fedora --codename 43 --arch amd64 --stage unstable --suite unstable --component main \
     --only-package regolith-session
 ```
+
+Without `--privileged`, add `-e RPM_LOCAL_BUILDER=rpmbuild` and run it in the
+matching `fedora:<release>` image with `rpm-build`, `rpmdevtools`, `git-core`,
+`jq` and the package's `BuildRequires` installed.
 
 Built RPMs land in `/tmp/publish/fedora/43/unstable/`. Set `COPR_PUBLISH=yes`
 (with `~/.config/copr`) to publish, or add `COPR_DRY_RUN=yes` to print the
