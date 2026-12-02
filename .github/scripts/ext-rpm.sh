@@ -356,7 +356,11 @@ build_src_package() {
 
   if has_copr_makefile; then
     local src="$PKG_BUILD_PATH/$PACKAGE_NAME"
-    mkdir -p "$work/SRPMS"
+    # stage_source, which starts the other packages from an empty work dir, is
+    # skipped for these: don't pick up an earlier build's SRPM or RPMs
+    # (local-build.sh keeps its build dir between runs)
+    rm -rf "$work"
+    mkdir -p "$work/SRPMS" "$work/results"
     make -C "$src" -f .copr/Makefile srpm outdir="$work/SRPMS" spec="${RPM_SPEC#"$src"/}"
   else
     rpmbuild -bs "$RPM_SPEC" \

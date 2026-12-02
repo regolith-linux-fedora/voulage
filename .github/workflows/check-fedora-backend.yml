@@ -15,6 +15,7 @@ on:
       - ".github/scripts/local-build.sh"
       - "tests/local-build-args.sh"
       - "tests/fedora-publish-nvr.sh"
+      - "tests/fedora-copr-makefile-rebuild.sh"
   push:
     branches:
       - "fedora/**"
@@ -30,6 +31,7 @@ on:
       - ".github/scripts/local-build.sh"
       - "tests/local-build-args.sh"
       - "tests/fedora-publish-nvr.sh"
+      - "tests/fedora-copr-makefile-rebuild.sh"
 
 jobs:
   check:
@@ -44,7 +46,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: ShellCheck
-        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh tests/local-build-args.sh tests/fedora-publish-nvr.sh
+        run: shellcheck -x .github/scripts/ext-rpm.sh tests/fedora-model.sh tests/fedora-snapshot-release.sh tests/fedora-rust-vendor.sh tests/fedora-source0-paths.sh tests/local-build-args.sh tests/fedora-publish-nvr.sh tests/fedora-copr-makefile-rebuild.sh
 
       - name: Check the Fedora package models
         run: tests/fedora-model.sh
@@ -63,3 +65,6 @@ jobs:
 
       - name: Check the published version-release
         run: tests/fedora-publish-nvr.sh
+
+      - name: Check .copr/Makefile rebuilds
+        run: tests/fedora-copr-makefile-rebuild.sh
