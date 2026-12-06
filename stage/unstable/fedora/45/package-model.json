@@ -1,7 +1,11 @@
 {
   "packages": {
+    "regolith-control-center": {
+      "ref": "fedora/regolith-51",
+      "source": "https://github.com/regolith-linux-fedora/regolith-control-center.git"
+    },
     "sway-regolith": {
-      "ref": "fedora/package-sway-v1.12",
+      "ref": "fedora/v1.12",
       "source": "https://github.com/regolith-linux-fedora/sway-regolith.git"
     }
   }
