@@ -20,6 +20,10 @@
       "ref": "fedora/main",
       "source": "https://github.com/regolith-linux-fedora/dracula-gtk.git"
     },
+    "faba-icon-theme": {
+      "ref": "fedora/main",
+      "source": "https://github.com/regolith-linux-fedora/faba-icon-theme.git"
+    },
     "fonts-jetbrains-mono": {
       "ref": "fedora/master",
       "source": "https://github.com/regolith-linux-fedora/fonts-jetbrains-mono.git"
@@ -75,6 +79,10 @@
     "libtrawldb": {
       "ref": "fedora/main",
       "source": "https://github.com/regolith-linux-fedora/libtrawldb.git"
+    },
+    "moka-icon-theme": {
+      "ref": "fedora/main",
+      "source": "https://github.com/regolith-linux-fedora/moka-icon-theme.git"
     },
     "nordic": {
       "ref": "fedora/main",
